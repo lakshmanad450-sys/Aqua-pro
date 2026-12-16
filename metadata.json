@@ -1,0 +1,6 @@
+{
+  "name": "AquaPulse Pro",
+  "description": "25-Swimmer Multi-Distance Performance Tracker for weekly and monthly swim timing comparison, progression charts, bulk lane entry, and CSV export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
