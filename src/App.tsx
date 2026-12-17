@@ -1081,6 +1081,13 @@ export default function App() {
           membershipRenewals={membershipRenewals}
           attendance={attendance}
           onUpdateOwnProfile={handleUpdateSwimmer}
+          onLogOwnTiming={(payload) => {
+            if (!activeIndividualSwimmer) return;
+            handleModalSave({
+              ...payload,
+              swimmerId: activeIndividualSwimmer.id,
+            });
+          }}
           onExitToCoach={handleLogout}
         />
 

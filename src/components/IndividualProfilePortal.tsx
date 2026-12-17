@@ -1,10 +1,11 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   Award,
   CalendarDays,
   Camera,
+  Bell,
   Check,
   Clock,
   Coffee,
@@ -44,9 +45,15 @@ import {
   getMonthKey,
   getSwimmerInitials,
   getSwimmerMembershipStatus,
+  parseSwimTime,
   toLocalDateISO,
 } from '../utils/timeUtils';
 import { loadStoredWorkouts } from './DailyWorkoutPanel';
+import {
+  getNotificationsForSwimmer,
+  markSwimmerNotificationRead,
+  SwimmerNotification,
+} from '../utils/swimmerNotifications';
 
 interface IndividualProfilePortalProps {
   swimmer: Swimmer;
@@ -55,6 +62,13 @@ interface IndividualProfilePortalProps {
   membershipRenewals?: MembershipRenewal[];
   attendance: AttendanceStore;
   onUpdateOwnProfile: (id: string, patch: Partial<Swimmer>) => void;
+  onLogOwnTiming: (payload: {
+    stroke: string;
+    distance: string;
+    timeSeconds: number;
+    date: string;
+    notes?: string;
+  }) => void;
   onExitToCoach: () => void;
 }
 
@@ -65,6 +79,7 @@ export function IndividualProfilePortal({
   membershipRenewals = [],
   attendance,
   onUpdateOwnProfile,
+  onLogOwnTiming,
   onExitToCoach,
 }: IndividualProfilePortalProps) {
   const [isEditing, setIsEditing] = useState(false);
@@ -73,6 +88,38 @@ export function IndividualProfilePortal({
   const [coverImgFailed, setCoverImgFailed] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [notifications, setNotifications] = useState<SwimmerNotification[]>(
+    () => getNotificationsForSwimmer(swimmer.id)
+  );
+  const [showNotifications, setShowNotifications] = useState(false);
+  const latestNotificationIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const refresh = () => {
+      const next = getNotificationsForSwimmer(swimmer.id);
+      setNotifications(next);
+      const latest = next[0];
+      if (
+        latest &&
+        latest.id !== latestNotificationIdRef.current &&
+        !latest.readBy.includes(swimmer.id) &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      ) {
+        new Notification(latest.title, { body: latest.message });
+      }
+      if (latest) latestNotificationIdRef.current = latest.id;
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 15000);
+    if (
+      'Notification' in window &&
+      Notification.permission === 'default'
+    ) {
+      void Notification.requestPermission();
+    }
+    return () => window.clearInterval(timer);
+  }, [swimmer.id]);
 
   // Editable personal profile fields (strictly scoped to this user's own profile!)
   const [name, setName] = useState(swimmer.name);
@@ -147,6 +194,11 @@ export function IndividualProfilePortal({
 
   const todayNow = useMemo(() => new Date(), []);
   const todayISO = toLocalDateISO(todayNow);
+  const [ownTimingDate, setOwnTimingDate] = useState(todayISO);
+  const [ownStroke, setOwnStroke] = useState(swimmer.primaryStroke);
+  const [ownDistance, setOwnDistance] = useState('50m');
+  const [ownTiming, setOwnTiming] = useState('');
+  const [ownTimingNotes, setOwnTimingNotes] = useState('');
   const todayDayIndex = todayNow.getDay();
   const todayScheduleSlot = WEEKLY_WORKOUT_SCHEDULE[todayDayIndex];
 
@@ -206,6 +258,21 @@ export function IndividualProfilePortal({
     setIsEditing(false);
   };
 
+  const handleSaveOwnTiming = (e: React.FormEvent) => {
+    e.preventDefault();
+    const timeSeconds = parseSwimTime(ownTiming);
+    if (timeSeconds === null) return;
+    onLogOwnTiming({
+      stroke: ownStroke,
+      distance: ownDistance,
+      timeSeconds,
+      date: ownTimingDate,
+      notes: ownTimingNotes.trim() || undefined,
+    });
+    setOwnTiming('');
+    setOwnTimingNotes('');
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-aquatic-canvas text-slate-900">
       {/* Locked 3-Zone Top Bar for Individual Access */}
@@ -222,14 +289,89 @@ export function IndividualProfilePortal({
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={onExitToCoach}
-            className="h-9 px-3.5 rounded-lg bg-navy-800 hover:bg-red-700 text-white border border-slate-700 hover:border-red-600 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-            Logout
-          </button>
+          <div className="relative flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowNotifications((current) => !current)}
+              className="relative h-9 w-9 rounded-lg bg-navy-800 hover:bg-navy-700 text-white border border-slate-700 inline-flex items-center justify-center cursor-pointer"
+              aria-label="Workout notifications"
+            >
+              <Bell className="w-4 h-4" />
+              {notifications.some(
+                (notification) => !notification.readBy.includes(swimmer.id)
+              ) && (
+                <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-red-500 text-[10px] font-bold inline-flex items-center justify-center">
+                  {
+                    notifications.filter(
+                      (notification) =>
+                        !notification.readBy.includes(swimmer.id)
+                    ).length
+                  }
+                </span>
+              )}
+            </button>
+
+            {showNotifications && (
+              <div className="absolute right-20 top-12 w-[min(340px,calc(100vw-2rem))] bg-white text-slate-900 border border-slate-200 rounded-2xl shadow-2xl p-3 z-50">
+                <div className="flex items-center justify-between px-1 pb-2">
+                  <p className="text-sm font-bold text-navy-900">
+                    Workout Notifications
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      notifications.forEach((notification) =>
+                        markSwimmerNotificationRead(notification.id, swimmer.id)
+                      );
+                      setNotifications(getNotificationsForSwimmer(swimmer.id));
+                    }}
+                    className="text-[11px] font-semibold text-sky-700"
+                  >
+                    Mark all read
+                  </button>
+                </div>
+                <div className="max-h-72 overflow-y-auto space-y-2">
+                  {notifications.length === 0 ? (
+                    <p className="text-xs text-slate-500 px-2 py-5 text-center">
+                      No workout messages yet.
+                    </p>
+                  ) : (
+                    notifications.slice(0, 20).map((notification) => (
+                      <button
+                        key={notification.id}
+                        type="button"
+                        onClick={() => {
+                          markSwimmerNotificationRead(notification.id, swimmer.id);
+                          setNotifications(getNotificationsForSwimmer(swimmer.id));
+                        }}
+                        className={`w-full text-left rounded-xl border px-3 py-2.5 ${
+                          notification.readBy.includes(swimmer.id)
+                            ? 'border-slate-100 bg-slate-50'
+                            : 'border-aqua-200 bg-aqua-50'
+                        }`}
+                      >
+                        <p className="text-xs font-bold text-navy-900">
+                          {notification.title}
+                        </p>
+                        <p className="text-xs text-slate-600 mt-1 whitespace-pre-wrap">
+                          {notification.message}
+                        </p>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={onExitToCoach}
+              className="h-9 px-3.5 rounded-lg bg-navy-800 hover:bg-red-700 text-white border border-slate-700 hover:border-red-600 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+              Logout
+            </button>
+          </div>
         </div>
       </header>
 
@@ -633,6 +775,83 @@ export function IndividualProfilePortal({
               </dl>
             )}
           </div>
+        </section>
+
+        <section className="bg-white rounded-2xl border border-slate-200 p-5">
+          <div className="flex items-center gap-2 mb-4">
+            <Clock className="w-5 h-5 text-aqua-600" />
+            <div>
+              <h2 className="text-base font-bold text-navy-900">
+                Log My Daily Swimming Timing
+              </h2>
+              <p className="text-xs text-slate-500">
+                Saved to my daily performance record and visible in reports.
+              </p>
+            </div>
+          </div>
+          <form
+            onSubmit={handleSaveOwnTiming}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
+          >
+            <label className="text-xs font-semibold text-slate-700">
+              Date
+              <input
+                type="date"
+                value={ownTimingDate}
+                onChange={(event) => setOwnTimingDate(event.target.value)}
+                required
+                className="mt-1 w-full h-10 rounded-lg border border-slate-300 px-3 text-sm"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-700">
+              Stroke
+              <input
+                type="text"
+                value={ownStroke}
+                onChange={(event) => setOwnStroke(event.target.value)}
+                required
+                className="mt-1 w-full h-10 rounded-lg border border-slate-300 px-3 text-sm"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-700">
+              Distance
+              <input
+                type="text"
+                value={ownDistance}
+                onChange={(event) => setOwnDistance(event.target.value)}
+                required
+                placeholder="50m"
+                className="mt-1 w-full h-10 rounded-lg border border-slate-300 px-3 text-sm"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-700">
+              Timing
+              <input
+                type="text"
+                value={ownTiming}
+                onChange={(event) => setOwnTiming(event.target.value)}
+                required
+                placeholder="28.450 or 1:02.305"
+                className="mt-1 w-full h-10 rounded-lg border border-slate-300 px-3 font-mono text-sm"
+              />
+            </label>
+            <button
+              type="submit"
+              className="h-10 lg:mt-[18px] rounded-lg bg-aqua-500 hover:bg-aqua-400 text-navy-950 font-bold text-sm"
+            >
+              Save Timing
+            </button>
+            <label className="text-xs font-semibold text-slate-700 sm:col-span-2 lg:col-span-5">
+              Notes
+              <input
+                type="text"
+                value={ownTimingNotes}
+                onChange={(event) => setOwnTimingNotes(event.target.value)}
+                placeholder="Optional practice or event notes"
+                className="mt-1 w-full h-10 rounded-lg border border-slate-300 px-3 text-sm"
+              />
+            </label>
+          </form>
         </section>
 
         {/* Read-Only Personal Coaching Summary: Target Timings, Weekly Sec/ms Progress, Fee & Attendance */}

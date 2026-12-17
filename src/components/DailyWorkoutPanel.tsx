@@ -26,9 +26,15 @@ import {
   WORKOUT_BANNER_IMAGE,
 } from '../types/swim';
 import { formatLongDate, toLocalDateISO } from '../utils/timeUtils';
+import {
+  addSwimmerNotification,
+  loadSwimmerNotifications,
+} from '../utils/swimmerNotifications';
 
 export const STORAGE_WORKOUTS_KEY = 'aquapulse_pro_daily_workouts_v2';
 const STORAGE_CHECKS_KEY = 'aquapulse_pro_workout_checks_v2';
+const STORAGE_COACH_MESSAGES_KEY =
+  'aquapulse_pro_coach_messages_v1';
 
 interface DailyWorkoutPanelProps {
   comparisonRows: ComparisonRow[];
@@ -109,6 +115,7 @@ export function DailyWorkoutPanel({
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bannerImgFailed, setBannerImgFailed] = useState(false);
+  const [coachMessage, setCoachMessage] = useState('');
 
   const autoDispatchedKeyRef = useRef<string | null>(null);
 
@@ -136,6 +143,17 @@ export function DailyWorkoutPanel({
     }
   }, [checksMap]);
 
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem(STORAGE_COACH_MESSAGES_KEY) || '{}'
+      ) as Record<string, string>;
+      setCoachMessage(saved[`${todayISO}__day${todayDayIndex}`] ?? '');
+    } catch {
+      setCoachMessage('');
+    }
+  }, [todayISO, todayDayIndex]);
+
   const activeSlot = WEEKLY_WORKOUT_SCHEDULE[selectedDayIndex];
   const todaySlot = WEEKLY_WORKOUT_SCHEDULE[todayDayIndex];
   const isViewingToday = selectedDayIndex === todayDayIndex;
@@ -162,6 +180,22 @@ export function DailyWorkoutPanel({
       )
       .join('; ');
   }, [comparisonRows, selectedAgeGroup]);
+
+  const topFivePerformers = useMemo(() => {
+    return [...comparisonRows]
+      .filter((row) => row.status === 'improved' || row.status === 'steady')
+      .sort((a, b) => {
+        const aDelta = a.deltaSeconds ?? 999;
+        const bDelta = b.deltaSeconds ?? 999;
+        if (aDelta !== bDelta) return aDelta - bDelta;
+        return (a.currentBest ?? 999999) - (b.currentBest ?? 999999);
+      })
+      .filter(
+        (row, index, rows) =>
+          rows.findIndex((item) => item.swimmerId === row.swimmerId) === index
+      )
+      .slice(0, 5);
+  }, [comparisonRows]);
 
   const previousWorkoutTitles = useMemo(() => {
     return Object.values(workoutsMap)
@@ -235,6 +269,32 @@ export function DailyWorkoutPanel({
         setWorkoutsMap((prev) => ({ ...prev, [targetKey]: workout }));
         setChecksMap((prev) => ({ ...prev, [targetKey]: [] }));
         setActiveKey(targetKey);
+
+        if (options.autoSent) {
+          addSwimmerNotification({
+            swimmerId: 'all',
+            type: 'workout',
+            title: `${slot.dayName} workout sent`,
+            message: `${workout.title} · ${workout.totalMeters}m · ${coachMessage || workout.coachNote || 'Check your workout details.'}`,
+            dateISO: todayISO,
+          });
+          topFivePerformers.forEach((row, index) => {
+            addSwimmerNotification({
+              swimmerId: row.swimmerId,
+              type: 'top5',
+              title: `Top ${index + 1} performance appreciation`,
+              message:
+                index === 0
+                  ? '🥇 Gold Medal — your performance is ranked 1st.'
+                  : index === 1
+                    ? '🥈 Silver Medal — your performance is ranked 2nd.'
+                    : index === 2
+                      ? '🥉 Bronze Medal — your performance is ranked 3rd.'
+                      : '🏅 Special Medal — your performance is ranked in the Top 5.',
+              dateISO: todayISO,
+            });
+          });
+        }
 
         if (options.autoSent) {
           onNotify?.(
@@ -352,6 +412,61 @@ export function DailyWorkoutPanel({
     }
   };
 
+  const handleCoachMessageChange = (value: string) => {
+    setCoachMessage(value);
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem(STORAGE_COACH_MESSAGES_KEY) || '{}'
+      ) as Record<string, string>;
+      saved[`${todayISO}__day${todayDayIndex}`] = value;
+      localStorage.setItem(STORAGE_COACH_MESSAGES_KEY, JSON.stringify(saved));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleSendCoachMessage = () => {
+    const message = coachMessage.trim();
+    if (!message) {
+      onNotify?.('error', 'Enter a workout message first');
+      return;
+    }
+    addSwimmerNotification({
+      swimmerId: 'all',
+      type: 'coach-message',
+      title: `Coach message · ${todaySlot.dayName}`,
+      message,
+      dateISO: todayISO,
+    });
+
+    topFivePerformers.forEach((row, index) => {
+      addSwimmerNotification({
+        swimmerId: row.swimmerId,
+        type: 'top5',
+        title: `Top ${index + 1} swimmer appreciation`,
+        message:
+          index === 0
+            ? '🥇 Gold Medal — Top 1 performance.'
+            : index === 1
+              ? '🥈 Silver Medal — Top 2 performance.'
+              : index === 2
+                ? '🥉 Bronze Medal — Top 3 performance.'
+                : '🏅 Special Medal — Top 5 performance.',
+        dateISO: todayISO,
+      });
+    });
+
+    onNotify?.(
+      'success',
+      'Workout message sent to every swimmer',
+      'Top 5 swimmers also received their medal appreciation.'
+    );
+
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('AquaPulse workout message', { body: message });
+    }
+  };
+
   const recentKeys = useMemo(() => {
     return Object.keys(workoutsMap)
       .sort((a, b) => b.localeCompare(a))
@@ -411,6 +526,47 @@ export function DailyWorkoutPanel({
               </p>
             </div>
           </div>
+        </div>
+
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-white">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-3 items-end">
+            <div>
+              <label
+                htmlFor="coach-daily-message"
+                className="block text-xs font-bold text-navy-900 mb-1.5"
+              >
+                Everyday Coach Workout Message
+              </label>
+              <textarea
+                id="coach-daily-message"
+                value={coachMessage}
+                onChange={(event) => handleCoachMessageChange(event.target.value)}
+                rows={3}
+                placeholder="Write today’s workout, advice, warm-up, or special instructions..."
+                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 resize-y focus:outline-none focus:ring-2 focus:ring-aqua-500"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleSendCoachMessage}
+              className="h-11 px-5 rounded-xl bg-aqua-500 hover:bg-aqua-400 text-navy-950 font-bold text-sm inline-flex items-center justify-center gap-2"
+            >
+              <Send className="w-4 h-4" />
+              Send to Every Swimmer
+            </button>
+          </div>
+
+          {topFivePerformers.length > 0 && (
+            <div className="mt-3 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 text-xs text-amber-900">
+              <span className="font-bold">AI Top 5 Appreciation:</span>{' '}
+              {topFivePerformers
+                .map(
+                  (row, index) =>
+                    `${index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : '🏅'} ${row.swimmerName}`
+                )
+                .join(' · ')}
+            </div>
+          )}
         </div>
 
         {/* 7-Day Schedule Cards Grid (Sun–Sat) */}
