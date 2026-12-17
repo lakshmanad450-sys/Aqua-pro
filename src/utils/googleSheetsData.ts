@@ -130,9 +130,7 @@ function parseCsv(text: string): Record<string, string>[] {
   const firstRow = rows[0].map((header) => header.trim());
   const mergedHeaderData =
     firstRow.length === canonicalHeaders.length &&
-    canonicalHeaders.every((header, index) =>
-      firstRow[index].toLowerCase().startsWith(`${header.toLowerCase()} `)
-    );
+    firstRow[0].toLowerCase().startsWith('swimmerid ');
 
   if (mergedHeaderData) {
     const firstDataRow = firstRow.map((value, index) => {
