@@ -46,6 +46,7 @@ import {
   parseSwimTime,
   toLocalDateISO,
 } from '../utils/timeUtils';
+import { SwimmerChatBox } from './SwimmerChatBox';
 
 const SQUADS: Swimmer['squad'][] = [
   'Senior A',
@@ -907,6 +908,12 @@ export function SwimmerProfileModal({
                   )}
                 </dl>
               </div>
+
+              <SwimmerChatBox
+                swimmerId={swimmer.id}
+                swimmerName={swimmer.name}
+                sender="coach"
+              />
 
               {/* Personal Bests Section */}
               <div>

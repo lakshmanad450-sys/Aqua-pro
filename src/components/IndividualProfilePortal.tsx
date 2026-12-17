@@ -54,6 +54,7 @@ import {
   markSwimmerNotificationRead,
   SwimmerNotification,
 } from '../utils/swimmerNotifications';
+import { SwimmerChatBox } from './SwimmerChatBox';
 
 interface IndividualProfilePortalProps {
   swimmer: Swimmer;
@@ -376,6 +377,12 @@ export function IndividualProfilePortal({
       </header>
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <SwimmerChatBox
+          swimmerId={swimmer.id}
+          swimmerName={swimmer.name}
+          sender="swimmer"
+          compact
+        />
         {/* Hero Profile Card with Aquatic Background */}
         <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
           <div
