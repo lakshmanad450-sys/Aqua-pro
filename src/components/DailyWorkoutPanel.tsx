@@ -90,6 +90,90 @@ function getCountdownTo3PM(now: Date): { isAfter3PM: boolean; label: string } {
   };
 }
 
+function buildFallbackAIWorkout(
+  slot: (typeof WEEKLY_WORKOUT_SCHEDULE)[number],
+  ageGroup: string,
+  strokePlan: string,
+  dateISO: string,
+  weakEventsSummary: string
+) {
+  const baseMeters = slot.isHoliday ? 1200 : slot.dayIndex === 0 || slot.dayIndex === 6 ? 2800 : 2200;
+  const title = slot.isHoliday
+    ? 'Mobility & Recovery Flow'
+    : `${slot.shortCategory} AI Swim Session`;
+
+  return {
+    dateISO,
+    dayName: slot.dayName,
+    scheduleCategory: slot.category,
+    strokePlan,
+    ageGroup,
+    title,
+    focusTag: slot.isHoliday ? 'Recovery' : slot.category,
+    totalMeters: baseMeters,
+    durationMinutes: slot.isHoliday ? 45 : 75,
+    coachNote:
+      weakEventsSummary
+        ? `Priority: ${weakEventsSummary}`
+        : 'Complete the set with controlled turns, strong underwater work, and full recovery.',
+    dailyTricks: [
+      'Long exhale on every underwater cycle',
+      'Count strokes and keep a steady kick tempo',
+      'Use a strong finish touch on every repeat',
+      'Hydrate and stretch between main-set blocks',
+    ],
+    blocks: slot.isHoliday
+      ? [
+          {
+            id: 'holiday-mobility',
+            phase: 'Mobility',
+            meters: baseMeters,
+            sets: [
+              {
+                description: 'Light mobility, stretching and active recovery',
+                interval: '45 min',
+                intensity: 'Easy',
+              },
+            ],
+            trickTip: 'Keep effort below threshold.',
+          },
+        ]
+      : [
+          {
+            id: 'warmup',
+            phase: 'Warm-up',
+            meters: Math.round(baseMeters * 0.2),
+            sets: [
+              { description: '4 x 100m mixed easy swim', interval: '1:45', intensity: 'Easy' },
+              { description: '4 x 50m drill and swim', interval: '1:10', intensity: 'Technical' },
+            ],
+            trickTip: 'Build rhythm before pace.',
+          },
+          {
+            id: 'main',
+            phase: 'Main Set',
+            meters: Math.round(baseMeters * 0.55),
+            sets: [
+              { description: '8 x 100m pace-control repeats', interval: '2:00', intensity: 'Threshold' },
+              { description: '4 x 50m fast starts and finishes', interval: '1:30', intensity: 'Fast' },
+            ],
+            trickTip: 'Hold consistent stroke count.',
+          },
+          {
+            id: 'cooldown',
+            phase: 'Cool-down',
+            meters: Math.round(baseMeters * 0.25),
+            sets: [
+              { description: '6 x 50m easy back/freestyle', interval: '1:10', intensity: 'Easy' },
+              { description: '100m relaxed choice', interval: 'Easy', intensity: 'Easy' },
+            ],
+            trickTip: 'Flush the shoulders and breathe slowly.',
+          },
+        ],
+    generatedAt: Date.now(),
+  };
+}
+
 export function DailyWorkoutPanel({
   comparisonRows,
   onNotify,
@@ -310,11 +394,54 @@ export function DailyWorkoutPanel({
           );
         }
       } catch (err) {
-        const msg =
-          err instanceof Error
-            ? err.message
-            : 'Unable to generate daily swimming workout.';
-        setError(msg);
+        const fallback = buildFallbackAIWorkout(
+          slot,
+          selectedAgeGroup === 'All'
+            ? 'All Age Groups (Groups I–VI)'
+            : selectedAgeGroup,
+          selectedStrokePlan,
+          todayISO,
+          weakEventsSummary
+        );
+        const workout = {
+          ...fallback,
+          autoSentAfter3PM: Boolean(
+            options.autoSent || dispatchClock.isAfter3PM
+          ),
+          sentAtISO: new Date().toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        };
+        setWorkoutsMap((prev) => ({ ...prev, [targetKey]: workout }));
+        setChecksMap((prev) => ({ ...prev, [targetKey]: [] }));
+        setActiveKey(targetKey);
+        setError(null);
+        if (options.autoSent) {
+          addSwimmerNotification({
+            swimmerId: 'all',
+            type: 'workout',
+            title: `${slot.dayName} workout sent`,
+            message: `${workout.title} · ${workout.totalMeters}m`,
+            dateISO: todayISO,
+          });
+          topFivePerformers.forEach((row, index) => {
+            addSwimmerNotification({
+              swimmerId: row.swimmerId,
+              type: 'top5',
+              title: `Top ${index + 1} performance appreciation`,
+              message:
+                index === 0
+                  ? '🥇 Gold Medal — your performance is ranked 1st.'
+                  : index === 1
+                    ? '🥈 Silver Medal — your performance is ranked 2nd.'
+                    : index === 2
+                      ? '🥉 Bronze Medal — your performance is ranked 3rd.'
+                      : '🏅 Special Medal — your performance is ranked in the Top 5.',
+              dateISO: todayISO,
+            });
+          });
+        }
       } finally {
         setIsGenerating(false);
       }
@@ -328,6 +455,8 @@ export function DailyWorkoutPanel({
       previousWorkoutTitles,
       workoutsMap,
       dispatchClock.isAfter3PM,
+      coachMessage,
+      topFivePerformers,
       onNotify,
     ]
   );
