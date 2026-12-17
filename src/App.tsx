@@ -76,6 +76,7 @@ import {
   PerformanceUpdatePayload,
   UpdatePerformanceModal,
 } from './components/UpdatePerformanceModal';
+import { parseExcelData } from './utils/excelData';
 
 const STORAGE_SWIMMERS_KEY = 'aquapulse_pro_swimmers_v1';
 const STORAGE_RECORDS_KEY = 'aquapulse_pro_records_v1';
@@ -109,7 +110,7 @@ function loadInitialSession(): StoredSession {
   } catch {
     // Fallback to coach session
   }
-  return { mode: 'coach', swimmerId: null };
+  return { mode: 'logged_out', swimmerId: null };
 }
 
 function loadInitialSwimmers(): Swimmer[] {
@@ -236,6 +237,20 @@ export default function App() {
   const [attendance, setAttendance] = useState<AttendanceStore>(() =>
     loadInitialAttendance(loadInitialSwimmers())
   );
+
+  useEffect(() => {
+    const loadBundledWorkbook = async () => {
+      try {
+        const response = await fetch(`${import.meta.env.BASE_URL}AquaPulse.xlsx`);
+        if (!response.ok) return;
+        const data = parseExcelData(await response.arrayBuffer(), DEFAULT_SWIMMERS);
+        setSwimmers(data.swimmers);
+      } catch {
+        // Keep persisted/default swimmer data when the workbook is unavailable.
+      }
+    };
+    void loadBundledWorkbook();
+  }, []);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('performance');
   const [feesInitialSubTab, setFeesInitialSubTab] = useState<
@@ -997,6 +1012,7 @@ export default function App() {
           coachPin={DEFAULT_COACH_PIN}
           preselectedMode={preselectedIndividualId ? 'individual' : 'coach'}
           preselectedSwimmerId={preselectedIndividualId}
+          onSwimmersLoaded={(loadedSwimmers) => setSwimmers(loadedSwimmers)}
           onLoginCoach={() => {
             setSessionMode('coach');
             setIndividualSwimmerId(null);

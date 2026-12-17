@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { KeyRound, Lock, ShieldCheck, UserCheck } from 'lucide-react';
 import { PROFILE_THEMES, Swimmer } from '../types/swim';
+import { parseExcelData, ExcelLoginCredential } from '../utils/excelData';
 
 interface LoginScreenProps {
   swimmers: Swimmer[];
@@ -9,6 +10,7 @@ interface LoginScreenProps {
   preselectedSwimmerId?: string | null;
   onLoginCoach: () => void;
   onLoginIndividual: (swimmerId: string) => void;
+  onSwimmersLoaded?: (swimmers: Swimmer[]) => void;
 }
 
 export function LoginScreen({
@@ -18,8 +20,10 @@ export function LoginScreen({
   preselectedSwimmerId = null,
   onLoginCoach,
   onLoginIndividual,
+  onSwimmersLoaded,
 }: LoginScreenProps) {
   const [mode, setMode] = useState<'coach' | 'individual'>(preselectedMode);
+  const [username, setUsername] = useState('');
   const [pin, setPin] = useState('');
   const [selectedSwimmerId, setSelectedSwimmerId] = useState(
     preselectedSwimmerId && swimmers.some((s) => s.id === preselectedSwimmerId)
@@ -28,17 +32,72 @@ export function LoginScreen({
   );
   const [error, setError] = useState<string | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [credentials, setCredentials] = useState<ExcelLoginCredential[]>([]);
+  const [excelStatus, setExcelStatus] = useState('Loading credentials...');
+  const [excelLoading, setExcelLoading] = useState(true);
 
   const selectedSwimmer = swimmers.find((s) => s.id === selectedSwimmerId);
   const heroTheme = PROFILE_THEMES[0];
+
+  useEffect(() => {
+    const loadDefaultWorkbook = async () => {
+      try {
+        const response = await fetch(`${import.meta.env.BASE_URL}AquaPulse.xlsx`);
+        if (!response.ok) {
+          throw new Error('Workbook not found');
+        }
+        const buffer = await response.arrayBuffer();
+        const data = parseExcelData(buffer, swimmers);
+        setCredentials(data.credentials);
+        onSwimmersLoaded?.(data.swimmers);
+        setExcelStatus('Credentials loaded from AquaPulse.xlsx');
+      } catch {
+        setCredentials([]);
+        setExcelStatus('Could upload AquaPulse.xlsx to sign in');
+      } finally {
+        setExcelLoading(false);
+      }
+    };
+    void loadDefaultWorkbook();
+  }, []);
+
+  const handleWorkbookUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setExcelLoading(true);
+    setError(null);
+    try {
+      const data = parseExcelData(await file.arrayBuffer(), swimmers);
+      setCredentials(data.credentials);
+      onSwimmersLoaded?.(data.swimmers);
+      setExcelStatus(
+        `Loaded ${data.swimmers.length} swimmers and ${data.credentials.length} login records`
+      );
+    } catch (uploadError) {
+      setCredentials([]);
+      setExcelStatus(
+        uploadError instanceof Error ? uploadError.message : 'Could not read the Excel file'
+      );
+    } finally {
+      setExcelLoading(false);
+      event.target.value = '';
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
     if (mode === 'coach') {
-      if (pin.trim() !== coachPin) {
-        setError('Incorrect Coach PIN. Please try again.');
+      const credential = credentials.find(
+        (item) =>
+          item.role === 'coach' &&
+          item.username.toLowerCase() === username.trim().toLowerCase() &&
+          item.password === pin.trim()
+      );
+      if (!credential) {
+        setError('Incorrect coach credentials. Please try again.');
         return;
       }
       onLoginCoach();
@@ -49,8 +108,15 @@ export function LoginScreen({
       setError('Please select a swimmer.');
       return;
     }
-    if (pin.trim() !== selectedSwimmer.accessPin) {
-      setError('Incorrect Swimmer Profile PIN. Please try again.');
+    const credential = credentials.find(
+      (item) =>
+        item.role === 'individual' &&
+        item.swimmerId === selectedSwimmer.id &&
+        item.username.toLowerCase() === username.trim().toLowerCase() &&
+        item.password === pin.trim()
+    );
+    if (!credential) {
+      setError('Incorrect swimmer credentials. Please try again.');
       return;
     }
     onLoginIndividual(selectedSwimmer.id);
@@ -113,6 +179,7 @@ export function LoginScreen({
               type="button"
               onClick={() => {
                 setMode('coach');
+                setUsername('');
                 setPin('');
                 setError(null);
               }}
@@ -129,6 +196,7 @@ export function LoginScreen({
               type="button"
               onClick={() => {
                 setMode('individual');
+                setUsername('');
                 setPin('');
                 setError(null);
               }}
@@ -171,22 +239,34 @@ export function LoginScreen({
             )}
 
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <label
-                  htmlFor="login-pin-input"
-                  className="block text-xs font-semibold text-slate-700"
-                >
-                  {mode === 'coach' ? 'Coach Access PIN' : 'Swimmer Profile PIN'}
-                </label>
-                <span className="text-[11px] font-mono text-slate-400">
-                  {mode === 'coach'
-                    ? `Default PIN: ${coachPin}`
-                    : selectedSwimmer
-                      ? `Default PIN: ${selectedSwimmer.accessPin}`
-                      : ''}
-                </span>
-              </div>
+              <label
+                htmlFor="login-username"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Username
+              </label>
+              <input
+                id="login-username"
+                type="text"
+                value={username}
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                  setError(null);
+                }}
+                required
+                autoComplete="username"
+                placeholder="Enter Excel username"
+                className="w-full h-11 px-3 rounded-lg border border-slate-300 text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-aqua-500"
+              />
+            </div>
 
+            <div>
+              <label
+                htmlFor="login-pin-input"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Password
+              </label>
               <div className="relative">
                 <KeyRound
                   className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -195,16 +275,15 @@ export function LoginScreen({
                 <input
                   id="login-pin-input"
                   type="password"
-                  inputMode="numeric"
                   value={pin}
                   onChange={(e) => {
-                    setPin(e.target.value.replace(/\D/g, ''));
+                    setPin(e.target.value);
                     setError(null);
                   }}
                   required
-                  autoFocus
-                  placeholder="Enter 4-digit PIN"
-                  className="w-full h-11 pl-10 pr-3 rounded-lg border border-slate-300 text-sm font-mono tracking-widest bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-aqua-500"
+                  autoComplete="current-password"
+                  placeholder="Enter Excel password"
+                  className="w-full h-11 pl-10 pr-3 rounded-lg border border-slate-300 text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-aqua-500"
                 />
               </div>
             </div>
@@ -225,6 +304,20 @@ export function LoginScreen({
                 : 'Open My Profile Only'}
             </button>
           </form>
+
+          <div className="mt-4 pt-4 border-t border-slate-200">
+            <p className="text-[11px] text-slate-500 mb-2">{excelStatus}</p>
+            <label className="inline-flex items-center justify-center h-9 px-3 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+              Upload AquaPulse Excel
+              <input
+                type="file"
+                accept=".xlsx,.xls"
+                onChange={handleWorkbookUpload}
+                className="hidden"
+                disabled={excelLoading}
+              />
+            </label>
+          </div>
         </div>
       </div>
     </div>
