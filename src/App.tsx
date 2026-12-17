@@ -76,7 +76,6 @@ import {
   PerformanceUpdatePayload,
   UpdatePerformanceModal,
 } from './components/UpdatePerformanceModal';
-import { loadGoogleSheetData } from './utils/googleSheetsData';
 
 const STORAGE_SWIMMERS_KEY = 'aquapulse_pro_swimmers_v1';
 const STORAGE_RECORDS_KEY = 'aquapulse_pro_records_v1';
@@ -237,19 +236,6 @@ export default function App() {
     loadInitialAttendance(loadInitialSwimmers())
   );
 
-  useEffect(() => {
-    const loadLiveSheet = async () => {
-      try {
-        const data = await loadGoogleSheetData(DEFAULT_SWIMMERS);
-        setSwimmers(data.swimmers);
-      } catch {
-        // Keep persisted/default swimmer data when the live sheet is unavailable.
-      }
-    };
-    void loadLiveSheet();
-    const interval = window.setInterval(() => void loadLiveSheet(), 30000);
-    return () => window.clearInterval(interval);
-  }, []);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('performance');
   const [feesInitialSubTab, setFeesInitialSubTab] = useState<

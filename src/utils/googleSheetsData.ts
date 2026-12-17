@@ -17,8 +17,8 @@ export interface GoogleSheetData {
   credentials: GoogleSheetCredential[];
 }
 
-const PUBLISHED_SHEET_ID =
-  '2PACX-1vR16XsY9SihO9K4UTHS3SHV4i0Zuiv-KQA3jWOYNZiB-1SnTbmNJBeNg_beQUiEB84PRkiQYoJ8s2p4';
+const SHEET_ID =
+  '1kOJ8boAnoSxun4KKXcr1BPIVkkDNASm_OPyzxaWU28w';
 
 function parseCsv(text: string): Record<string, string>[] {
   const rows: string[][] = [];
@@ -61,9 +61,9 @@ function parseCsv(text: string): Record<string, string>[] {
   );
 }
 
-async function fetchPublishedTab(gid: number): Promise<Record<string, string>[]> {
+async function fetchSheetTab(sheetName: 'Swimmers' | 'Users'): Promise<Record<string, string>[]> {
   const response = await fetch(
-    `https://docs.google.com/spreadsheets/d/e/${PUBLISHED_SHEET_ID}/pub?gid=${gid}&single=true&output=csv`,
+    `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}&cachebust=${Date.now()}`,
     { cache: 'no-store' }
   );
   if (!response.ok) throw new Error(`Google Sheets returned HTTP ${response.status}`);
@@ -76,8 +76,8 @@ export async function loadGoogleSheetData(
   defaults: Swimmer[] = []
 ): Promise<GoogleSheetData> {
   const [swimmerRows, userRows] = await Promise.all([
-    fetchPublishedTab(0),
-    fetchPublishedTab(36546699),
+    fetchSheetTab('Swimmers'),
+    fetchSheetTab('Users'),
   ]);
 
   const credentials = userRows.map((row) => ({
