@@ -77,6 +77,7 @@ import {
   UpdatePerformanceModal,
 } from './components/UpdatePerformanceModal';
 import { updateSwimmerInGoogleSheet } from './utils/googleSheetsData';
+import { RankingsReportsView } from './components/RankingsReportsView';
 
 const STORAGE_SWIMMERS_KEY = 'aquapulse_pro_swimmers_v1';
 const STORAGE_RECORDS_KEY = 'aquapulse_pro_records_v1';
@@ -1591,6 +1592,14 @@ export default function App() {
             focusedSwimmerId={aiFocusedSwimmerId}
             onPeriodChange={setPeriod}
             onNotify={pushToast}
+          />
+        )}
+
+        {/* RANKINGS & PERFORMANCE REPORTS */}
+        {activeTab === 'rankings-reports' && (
+          <RankingsReportsView
+            swimmers={swimmers}
+            records={records}
           />
         )}
       </main>

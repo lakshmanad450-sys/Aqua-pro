@@ -14,6 +14,7 @@ const NAV_ITEMS: { id: ActiveTab; label: string }[] = [
   { id: 'swimmers', label: 'Swimmers' },
   { id: 'fees-attendance', label: 'Fees & Attendance' },
   { id: 'ai-coach', label: 'Feedback & Workout' },
+  { id: 'rankings-reports', label: 'Rankings & Reports' },
 ];
 
 export function TopNav({ activeTab, onSelectTab, onOpenLogModal }: TopNavProps) {

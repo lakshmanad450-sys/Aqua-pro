@@ -242,7 +242,8 @@ export type ActiveTab =
   | 'logs'
   | 'swimmers'
   | 'fees-attendance'
-  | 'ai-coach';
+  | 'ai-coach'
+  | 'rankings-reports';
 
 export interface TargetTiming {
   id: string;
