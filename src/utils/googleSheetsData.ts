@@ -106,7 +106,48 @@ function parseCsv(text: string): Record<string, string>[] {
 
   if (rows.length === 0) return [];
 
-  const headers = rows[0].map((header) => header.trim());
+  const canonicalHeaders = [
+    'SwimmerId',
+    'Code',
+    'Name',
+    'AgeGroup',
+    'Squad',
+    'PrimaryStroke',
+    'ProfileTheme',
+    'DateOfBirth',
+    'Gender',
+    'FatherName',
+    'MotherName',
+    'BloodGroup',
+    'Phone',
+    'EmergencyPhone',
+    'Address',
+    'SchoolOrClub',
+    'JoiningDate',
+    'MedicalNotes',
+  ];
+
+  const firstRow = rows[0].map((header) => header.trim());
+  const mergedHeaderData =
+    firstRow.length === canonicalHeaders.length &&
+    canonicalHeaders.every((header, index) =>
+      firstRow[index].toLowerCase().startsWith(`${header.toLowerCase()} `)
+    );
+
+  if (mergedHeaderData) {
+    const firstDataRow = firstRow.map((value, index) => {
+      const header = canonicalHeaders[index];
+      return value.slice(header.length).trim();
+    });
+    const dataRows = [firstDataRow, ...rows.slice(1)];
+    return dataRows.map((values) =>
+      Object.fromEntries(
+        canonicalHeaders.map((header, index) => [header, (values[index] ?? '').trim()])
+      )
+    );
+  }
+
+  const headers = firstRow;
   return rows.slice(1).map((values) =>
     Object.fromEntries(headers.map((header, index) => [header, (values[index] ?? '').trim()]))
   );
