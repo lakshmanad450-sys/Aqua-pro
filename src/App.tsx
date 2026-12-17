@@ -76,7 +76,7 @@ import {
   PerformanceUpdatePayload,
   UpdatePerformanceModal,
 } from './components/UpdatePerformanceModal';
-import { parseExcelData } from './utils/excelData';
+import { loadGoogleSheetData } from './utils/googleSheetsData';
 
 const STORAGE_SWIMMERS_KEY = 'aquapulse_pro_swimmers_v1';
 const STORAGE_RECORDS_KEY = 'aquapulse_pro_records_v1';
@@ -238,17 +238,17 @@ export default function App() {
   );
 
   useEffect(() => {
-    const loadBundledWorkbook = async () => {
+    const loadLiveSheet = async () => {
       try {
-        const response = await fetch(`${import.meta.env.BASE_URL}AquaPulse.xlsx`);
-        if (!response.ok) return;
-        const data = parseExcelData(await response.arrayBuffer(), DEFAULT_SWIMMERS);
+        const data = await loadGoogleSheetData(DEFAULT_SWIMMERS);
         setSwimmers(data.swimmers);
       } catch {
-        // Keep persisted/default swimmer data when the workbook is unavailable.
+        // Keep persisted/default swimmer data when the live sheet is unavailable.
       }
     };
-    void loadBundledWorkbook();
+    void loadLiveSheet();
+    const interval = window.setInterval(() => void loadLiveSheet(), 30000);
+    return () => window.clearInterval(interval);
   }, []);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('performance');

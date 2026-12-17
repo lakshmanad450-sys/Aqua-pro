@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { KeyRound, Lock, ShieldCheck, UserCheck } from 'lucide-react';
 import { PROFILE_THEMES, Swimmer } from '../types/swim';
-import { parseExcelData, ExcelLoginCredential } from '../utils/excelData';
+import {
+  GoogleSheetCredential,
+  loadGoogleSheetData,
+} from '../utils/googleSheetsData';
 
 interface LoginScreenProps {
   swimmers: Swimmer[];
@@ -30,30 +33,27 @@ export function LoginScreen({
   );
   const [error, setError] = useState<string | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
-  const [credentials, setCredentials] = useState<ExcelLoginCredential[]>([]);
-  const [excelStatus, setExcelStatus] = useState('Loading AquaPulse.xlsx...');
+  const [credentials, setCredentials] = useState<GoogleSheetCredential[]>([]);
+  const [sheetStatus, setSheetStatus] = useState('Loading live Google Sheet...');
 
   const selectedSwimmer = swimmers.find((s) => s.id === selectedSwimmerId);
   const heroTheme = PROFILE_THEMES[0];
 
   useEffect(() => {
-    const loadDefaultWorkbook = async () => {
+    const loadDefaultSheet = async () => {
       try {
-        const response = await fetch(`${import.meta.env.BASE_URL}AquaPulse.xlsx`);
-        if (!response.ok) {
-          throw new Error('Workbook not found');
-        }
-        const buffer = await response.arrayBuffer();
-        const data = parseExcelData(buffer, swimmers);
+        const data = await loadGoogleSheetData(swimmers);
         setCredentials(data.credentials);
         onSwimmersLoaded?.(data.swimmers);
-        setExcelStatus('Credentials loaded from AquaPulse.xlsx');
+        setSheetStatus('Live Google Sheet connected');
       } catch {
         setCredentials([]);
-        setExcelStatus('AquaPulse.xlsx could not be loaded');
+        setSheetStatus('Google Sheet could not be loaded');
       }
     };
-    void loadDefaultWorkbook();
+    void loadDefaultSheet();
+    const interval = window.setInterval(() => void loadDefaultSheet(), 30000);
+    return () => window.clearInterval(interval);
   }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -277,7 +277,7 @@ export function LoginScreen({
           </form>
 
           <div className="mt-4 pt-4 border-t border-slate-200">
-            <p className="text-[11px] text-slate-500 mb-2">{excelStatus}</p>
+            <p className="text-[11px] text-slate-500 mb-2">{sheetStatus}</p>
           </div>
         </div>
       </div>
