@@ -20,6 +20,57 @@ export interface GoogleSheetData {
 const SHEET_ID =
   '1kOJ8boAnoSxun4KKXcr1BPIVkkDNASm_OPyzxaWU28w';
 
+export const GOOGLE_SHEETS_WRITE_URL =
+  'https://script.google.com/macros/s/AKfycbyltjNWKGaTw--TN1nr4SW2g7-5hWvrJgimleTpLcj8Y4VZd1tSct94JJt_6Hq_5KZRvA/exec';
+
+export async function updateSwimmerInGoogleSheet(
+  swimmerId: string,
+  username: string,
+  password: string,
+  patch: Record<string, unknown>
+): Promise<{ success: boolean; error?: string }> {
+  const sheetPatch: Record<string, unknown> = {};
+  const fieldMap: Record<string, string> = {
+    name: 'Name',
+    dateOfBirth: 'DateOfBirth',
+    gender: 'Gender',
+    bloodGroup: 'BloodGroup',
+    fatherName: 'FatherName',
+    motherName: 'MotherName',
+    phone: 'Phone',
+    emergencyPhone: 'EmergencyPhone',
+    address: 'Address',
+    schoolOrClub: 'SchoolOrClub',
+    joiningDate: 'JoiningDate',
+    medicalNotes: 'MedicalNotes',
+    profileTheme: 'ProfileTheme',
+    photoUrl: 'PhotoUrl',
+    code: 'Code',
+    ageGroup: 'AgeGroup',
+    squad: 'Squad',
+    primaryStroke: 'PrimaryStroke',
+  };
+
+  Object.entries(patch).forEach(([key, value]) => {
+    const header = fieldMap[key];
+    if (header) sheetPatch[header] = value;
+  });
+
+  const response = await fetch(GOOGLE_SHEETS_WRITE_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'updateSwimmer',
+      username,
+      password,
+      swimmerId,
+      patch: sheetPatch,
+    }),
+  });
+  if (!response.ok) throw new Error(`Google Sheets write returned HTTP ${response.status}`);
+  return (await response.json()) as { success: boolean; error?: string };
+}
+
 function parseCsv(text: string): Record<string, string>[] {
   const rows: string[][] = [];
   let row: string[] = [];

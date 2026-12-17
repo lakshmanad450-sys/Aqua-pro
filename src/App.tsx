@@ -76,6 +76,7 @@ import {
   PerformanceUpdatePayload,
   UpdatePerformanceModal,
 } from './components/UpdatePerformanceModal';
+import { updateSwimmerInGoogleSheet } from './utils/googleSheetsData';
 
 const STORAGE_SWIMMERS_KEY = 'aquapulse_pro_swimmers_v1';
 const STORAGE_RECORDS_KEY = 'aquapulse_pro_records_v1';
@@ -260,6 +261,8 @@ export default function App() {
   const [individualSwimmerId, setIndividualSwimmerId] = useState<string | null>(
     initialSession.mode === 'individual' ? (initialSession.swimmerId ?? null) : null
   );
+  const [individualUsername, setIndividualUsername] = useState('');
+  const [individualPassword, setIndividualPassword] = useState('');
   const [isIndividualModalOpen, setIsIndividualModalOpen] = useState(false);
   const [preselectedIndividualId, setPreselectedIndividualId] = useState<
     string | null
@@ -646,9 +649,34 @@ export default function App() {
           )
         );
       }
+      if (sessionMode === 'individual' && individualUsername && individualPassword) {
+        void updateSwimmerInGoogleSheet(
+          id,
+          individualUsername,
+          individualPassword,
+          patch as unknown as Record<string, unknown>
+        ).then((result) => {
+          if (!result.success) {
+            pushToast('error', 'Google Sheet update failed', result.error);
+          } else {
+            pushToast('success', 'Google Sheet updated');
+          }
+        }).catch((error: unknown) => {
+          pushToast(
+            'error',
+            'Could not update Google Sheet',
+            error instanceof Error ? error.message : undefined
+          );
+        });
+      }
       pushToast('info', 'Swimmer profile updated');
     },
-    [pushToast]
+    [
+      pushToast,
+      sessionMode,
+      individualUsername,
+      individualPassword,
+    ]
   );
 
   const handleDeleteSwimmer = useCallback(
@@ -968,6 +996,8 @@ export default function App() {
 
   const handleLogout = useCallback(() => {
     setIndividualSwimmerId(null);
+    setIndividualUsername('');
+    setIndividualPassword('');
     setSessionMode('logged_out');
     setQuickProfileSwimmerId(null);
     setIsDataMenuOpen(false);
@@ -1002,7 +1032,9 @@ export default function App() {
             setIndividualSwimmerId(null);
             pushToast('success', 'Signed in as Coach Admin');
           }}
-          onLoginIndividual={(id) => {
+          onLoginIndividual={(id, username, password) => {
+            setIndividualUsername(username);
+            setIndividualPassword(password);
             handleOpenIndividualMode(id);
             const sw = swimmerMap.get(id);
             if (sw) {
