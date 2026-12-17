@@ -84,7 +84,6 @@ const STORAGE_FEES_KEY = 'aquapulse_pro_fees_v1';
 const STORAGE_MEMBERSHIPS_KEY = 'aquapulse_pro_memberships_v1';
 const STORAGE_ATTENDANCE_KEY = 'aquapulse_pro_attendance_v1';
 const STORAGE_SESSION_KEY = 'aquapulse_pro_session_v1';
-const DEFAULT_COACH_PIN = '0000';
 
 interface StoredSession {
   mode: 'coach' | 'individual' | 'logged_out';
@@ -1009,7 +1008,6 @@ export default function App() {
       <>
         <LoginScreen
           swimmers={swimmers}
-          coachPin={DEFAULT_COACH_PIN}
           preselectedMode={preselectedIndividualId ? 'individual' : 'coach'}
           preselectedSwimmerId={preselectedIndividualId}
           onSwimmersLoaded={(loadedSwimmers) => setSwimmers(loadedSwimmers)}

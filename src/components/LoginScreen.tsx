@@ -5,7 +5,6 @@ import { parseExcelData, ExcelLoginCredential } from '../utils/excelData';
 
 interface LoginScreenProps {
   swimmers: Swimmer[];
-  coachPin: string;
   preselectedMode?: 'coach' | 'individual';
   preselectedSwimmerId?: string | null;
   onLoginCoach: () => void;
@@ -15,7 +14,6 @@ interface LoginScreenProps {
 
 export function LoginScreen({
   swimmers,
-  coachPin,
   preselectedMode = 'coach',
   preselectedSwimmerId = null,
   onLoginCoach,
@@ -33,8 +31,7 @@ export function LoginScreen({
   const [error, setError] = useState<string | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [credentials, setCredentials] = useState<ExcelLoginCredential[]>([]);
-  const [excelStatus, setExcelStatus] = useState('Loading credentials...');
-  const [excelLoading, setExcelLoading] = useState(true);
+  const [excelStatus, setExcelStatus] = useState('Loading AquaPulse.xlsx...');
 
   const selectedSwimmer = swimmers.find((s) => s.id === selectedSwimmerId);
   const heroTheme = PROFILE_THEMES[0];
@@ -53,37 +50,11 @@ export function LoginScreen({
         setExcelStatus('Credentials loaded from AquaPulse.xlsx');
       } catch {
         setCredentials([]);
-        setExcelStatus('Could upload AquaPulse.xlsx to sign in');
-      } finally {
-        setExcelLoading(false);
+        setExcelStatus('AquaPulse.xlsx could not be loaded');
       }
     };
     void loadDefaultWorkbook();
   }, []);
-
-  const handleWorkbookUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    setExcelLoading(true);
-    setError(null);
-    try {
-      const data = parseExcelData(await file.arrayBuffer(), swimmers);
-      setCredentials(data.credentials);
-      onSwimmersLoaded?.(data.swimmers);
-      setExcelStatus(
-        `Loaded ${data.swimmers.length} swimmers and ${data.credentials.length} login records`
-      );
-    } catch (uploadError) {
-      setCredentials([]);
-      setExcelStatus(
-        uploadError instanceof Error ? uploadError.message : 'Could not read the Excel file'
-      );
-    } finally {
-      setExcelLoading(false);
-      event.target.value = '';
-    }
-  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -307,16 +278,6 @@ export function LoginScreen({
 
           <div className="mt-4 pt-4 border-t border-slate-200">
             <p className="text-[11px] text-slate-500 mb-2">{excelStatus}</p>
-            <label className="inline-flex items-center justify-center h-9 px-3 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
-              Upload AquaPulse Excel
-              <input
-                type="file"
-                accept=".xlsx,.xls"
-                onChange={handleWorkbookUpload}
-                className="hidden"
-                disabled={excelLoading}
-              />
-            </label>
           </div>
         </div>
       </div>
