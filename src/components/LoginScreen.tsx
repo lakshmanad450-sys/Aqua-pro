@@ -226,7 +226,7 @@ export function LoginScreen({
                 }}
                 required
                 autoComplete="username"
-                placeholder="Enter Excel username"
+                placeholder="Enter Google Sheet username"
                 className="w-full h-11 px-3 rounded-lg border border-slate-300 text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-aqua-500"
               />
             </div>
@@ -253,7 +253,7 @@ export function LoginScreen({
                   }}
                   required
                   autoComplete="current-password"
-                  placeholder="Enter Excel password"
+                  placeholder="Enter Google Sheet password"
                   className="w-full h-11 pl-10 pr-3 rounded-lg border border-slate-300 text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-aqua-500"
                 />
               </div>

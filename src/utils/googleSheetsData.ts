@@ -68,7 +68,7 @@ async function fetchPublishedTab(gid: number): Promise<Record<string, string>[]>
   );
   if (!response.ok) throw new Error(`Google Sheets returned HTTP ${response.status}`);
   const text = await response.text();
-  if (!text.trim()) throw new Error('Google Sheets returned an empty response');
+  if (!text.trim()) return [];
   return parseCsv(text);
 }
 
@@ -79,6 +79,20 @@ export async function loadGoogleSheetData(
     fetchPublishedTab(0),
     fetchPublishedTab(36546699),
   ]);
+
+  const credentials = userRows.map((row) => ({
+    role:
+      row.Role.trim().toLowerCase() === 'coach'
+        ? ('coach' as const)
+        : ('individual' as const),
+    username: row.Username.trim(),
+    password: row.Password.trim(),
+    swimmerId: row.SwimmerId.trim() || undefined,
+  }));
+
+  if (swimmerRows.length === 0) {
+    return { swimmers: defaults, credentials };
+  }
 
   const swimmers = swimmerRows.map((row, index) => {
     const fallback = defaults[index];
@@ -128,16 +142,6 @@ export async function loadGoogleSheetData(
       targetTimings: fallback?.targetTimings ?? [],
     } satisfies Swimmer;
   });
-
-  const credentials = userRows.map((row) => ({
-    role:
-      row.Role.trim().toLowerCase() === 'coach'
-        ? ('coach' as const)
-        : ('individual' as const),
-    username: row.Username.trim(),
-    password: row.Password.trim(),
-    swimmerId: row.SwimmerId.trim() || undefined,
-  }));
 
   return { swimmers, credentials };
 }
