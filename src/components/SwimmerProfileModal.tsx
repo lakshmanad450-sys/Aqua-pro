@@ -72,6 +72,8 @@ interface SwimmerProfileModalProps {
     title: string,
     detail?: string
   ) => void;
+  chatUsername?: string;
+  chatPassword?: string;
 }
 
 export function SwimmerProfileModal({
@@ -87,6 +89,8 @@ export function SwimmerProfileModal({
   onInspectTrend,
   onOpenIndividualMode,
   onNotify,
+  chatUsername,
+  chatPassword,
 }: SwimmerProfileModalProps) {
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>(initialMode);
   const [coverImgFailed, setCoverImgFailed] = useState(false);
@@ -913,6 +917,8 @@ export function SwimmerProfileModal({
                 swimmerId={swimmer.id}
                 swimmerName={swimmer.name}
                 sender="coach"
+                username={chatUsername}
+                password={chatPassword}
               />
 
               {/* Personal Bests Section */}

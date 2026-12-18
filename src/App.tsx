@@ -264,6 +264,8 @@ export default function App() {
   );
   const [individualUsername, setIndividualUsername] = useState('');
   const [individualPassword, setIndividualPassword] = useState('');
+  const [coachUsername, setCoachUsername] = useState('');
+  const [coachPassword, setCoachPassword] = useState('');
   const [isIndividualModalOpen, setIsIndividualModalOpen] = useState(false);
   const [preselectedIndividualId, setPreselectedIndividualId] = useState<
     string | null
@@ -670,6 +672,24 @@ export default function App() {
           );
         });
       }
+      if (sessionMode === 'coach' && coachUsername && coachPassword) {
+        void updateSwimmerInGoogleSheet(
+          id,
+          coachUsername,
+          coachPassword,
+          patch as unknown as Record<string, unknown>
+        ).then((result) => {
+          if (!result.success) {
+            pushToast('error', 'Google Sheet update failed', result.error);
+          }
+        }).catch((error: unknown) => {
+          pushToast(
+            'error',
+            'Could not update Google Sheet',
+            error instanceof Error ? error.message : undefined
+          );
+        });
+      }
       pushToast('info', 'Swimmer profile updated');
     },
     [
@@ -677,6 +697,8 @@ export default function App() {
       sessionMode,
       individualUsername,
       individualPassword,
+      coachUsername,
+      coachPassword,
     ]
   );
 
@@ -999,6 +1021,8 @@ export default function App() {
     setIndividualSwimmerId(null);
     setIndividualUsername('');
     setIndividualPassword('');
+    setCoachUsername('');
+    setCoachPassword('');
     setSessionMode('logged_out');
     setQuickProfileSwimmerId(null);
     setIsDataMenuOpen(false);
@@ -1028,7 +1052,9 @@ export default function App() {
           preselectedMode={preselectedIndividualId ? 'individual' : 'coach'}
           preselectedSwimmerId={preselectedIndividualId}
           onSwimmersLoaded={(loadedSwimmers) => setSwimmers(loadedSwimmers)}
-          onLoginCoach={() => {
+          onLoginCoach={(username, password) => {
+            setCoachUsername(username);
+            setCoachPassword(password);
             setSessionMode('coach');
             setIndividualSwimmerId(null);
             pushToast('success', 'Signed in as Coach Admin');
@@ -1088,6 +1114,8 @@ export default function App() {
               swimmerId: activeIndividualSwimmer.id,
             });
           }}
+          chatUsername={individualUsername}
+          chatPassword={individualPassword}
           onExitToCoach={handleLogout}
         />
 
@@ -1650,6 +1678,8 @@ export default function App() {
           onInspectTrend={handleInspectTrend}
           onOpenIndividualMode={handleOpenIndividualMode}
           onNotify={pushToast}
+          chatUsername={sessionMode === 'coach' ? coachUsername : individualUsername}
+          chatPassword={sessionMode === 'coach' ? coachPassword : individualPassword}
         />
       )}
 

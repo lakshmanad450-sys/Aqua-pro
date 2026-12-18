@@ -10,7 +10,7 @@ interface LoginScreenProps {
   swimmers: Swimmer[];
   preselectedMode?: 'coach' | 'individual';
   preselectedSwimmerId?: string | null;
-  onLoginCoach: () => void;
+  onLoginCoach: (username: string, password: string) => void;
   onLoginIndividual: (
     swimmerId: string,
     username: string,
@@ -75,7 +75,7 @@ export function LoginScreen({
         setError('Incorrect coach credentials. Please try again.');
         return;
       }
-      onLoginCoach();
+      onLoginCoach(username.trim(), pin.trim());
       return;
     }
 

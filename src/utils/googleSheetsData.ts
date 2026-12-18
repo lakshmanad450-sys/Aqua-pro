@@ -71,6 +71,73 @@ export async function updateSwimmerInGoogleSheet(
   return (await response.json()) as { success: boolean; error?: string };
 }
 
+export async function sendChatToGoogleSheet(
+  swimmerId: string,
+  username: string,
+  password: string,
+  sender: 'coach' | 'swimmer',
+  message: string,
+  messageId: string
+): Promise<{ success: boolean; error?: string }> {
+  const response = await fetch(GOOGLE_SHEETS_WRITE_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'sendChat',
+      username,
+      password,
+      swimmerId,
+      sender,
+      message,
+      messageId,
+      createdAt: new Date().toISOString(),
+    }),
+  });
+  if (!response.ok) throw new Error(`Google Sheets chat returned HTTP ${response.status}`);
+  return (await response.json()) as { success: boolean; error?: string };
+}
+
+export async function loadChatsFromGoogleSheet(
+  swimmerId: string,
+  username: string,
+  password: string
+): Promise<{
+  success: boolean;
+  messages?: Array<{
+    id: string;
+    swimmerId: string;
+    sender: 'coach' | 'swimmer';
+    message: string;
+    createdAt: number;
+    readBy: ('coach' | 'swimmer')[];
+  }>;
+  error?: string;
+}> {
+  const response = await fetch(GOOGLE_SHEETS_WRITE_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'getChats',
+      username,
+      password,
+      swimmerId,
+    }),
+  });
+  if (!response.ok) throw new Error(`Google Sheets chat returned HTTP ${response.status}`);
+  return (await response.json()) as {
+    success: boolean;
+    messages?: Array<{
+      id: string;
+      swimmerId: string;
+      sender: 'coach' | 'swimmer';
+      message: string;
+      createdAt: number;
+      readBy: ('coach' | 'swimmer')[];
+    }>;
+    error?: string;
+  };
+}
+
 function parseCsv(text: string): Record<string, string>[] {
   const rows: string[][] = [];
   let row: string[] = [];

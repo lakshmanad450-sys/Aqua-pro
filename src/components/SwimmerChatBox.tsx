@@ -7,12 +7,18 @@ import {
   markSwimmerChatRead,
   SwimmerChatMessage,
 } from '../utils/swimmerChat';
+import {
+  loadChatsFromGoogleSheet,
+  sendChatToGoogleSheet,
+} from '../utils/googleSheetsData';
 
 interface SwimmerChatBoxProps {
   swimmerId: string;
   swimmerName: string;
   sender: ChatSender;
   compact?: boolean;
+  username?: string;
+  password?: string;
 }
 
 export function SwimmerChatBox({
@@ -20,18 +26,34 @@ export function SwimmerChatBox({
   swimmerName,
   sender,
   compact = false,
+  username = '',
+  password = '',
 }: SwimmerChatBoxProps) {
   const [messages, setMessages] = useState<SwimmerChatMessage[]>([]);
   const [draft, setDraft] = useState('');
 
-  const refresh = () => {
-    setMessages(getSwimmerChatMessages(swimmerId));
+  const refresh = async () => {
+    const localMessages = getSwimmerChatMessages(swimmerId);
+    setMessages(localMessages);
+    if (!username || !password) return;
+    try {
+      const result = await loadChatsFromGoogleSheet(
+        swimmerId,
+        username,
+        password
+      );
+      if (result.success && result.messages) {
+        setMessages(result.messages);
+      }
+    } catch {
+      // Keep local messages if the sheet API is temporarily unavailable.
+    }
   };
 
   useEffect(() => {
-    refresh();
+    void refresh();
     markSwimmerChatRead(swimmerId, sender);
-    const timer = window.setInterval(refresh, 5000);
+    const timer = window.setInterval(() => void refresh(), 5000);
     return () => window.clearInterval(timer);
   }, [swimmerId, sender]);
 
@@ -44,13 +66,27 @@ export function SwimmerChatBox({
     [messages, sender]
   );
 
-  const handleSend = (event: React.FormEvent) => {
+  const handleSend = async (event: React.FormEvent) => {
     event.preventDefault();
     const text = draft.trim();
     if (!text) return;
-    addSwimmerChatMessage(swimmerId, sender, text);
+    const local = addSwimmerChatMessage(swimmerId, sender, text);
     setDraft('');
-    refresh();
+    if (username && password) {
+      try {
+        await sendChatToGoogleSheet(
+          swimmerId,
+          username,
+          password,
+          sender,
+          text,
+          local.id
+        );
+      } catch {
+        // Message remains available locally and can be retried after reconnect.
+      }
+    }
+    await refresh();
   };
 
   return (

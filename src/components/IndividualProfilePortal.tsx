@@ -70,6 +70,8 @@ interface IndividualProfilePortalProps {
     date: string;
     notes?: string;
   }) => void;
+  chatUsername?: string;
+  chatPassword?: string;
   onExitToCoach: () => void;
 }
 
@@ -81,6 +83,8 @@ export function IndividualProfilePortal({
   attendance,
   onUpdateOwnProfile,
   onLogOwnTiming,
+  chatUsername,
+  chatPassword,
   onExitToCoach,
 }: IndividualProfilePortalProps) {
   const [isEditing, setIsEditing] = useState(false);
@@ -382,6 +386,8 @@ export function IndividualProfilePortal({
           swimmerName={swimmer.name}
           sender="swimmer"
           compact
+          username={chatUsername}
+          password={chatPassword}
         />
         {/* Hero Profile Card with Aquatic Background */}
         <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
